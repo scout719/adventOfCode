@@ -88,12 +88,20 @@ def day9_cost(r, c, trace):
     assert cost is not None
     return base_time * cost
 
-def day9_print(R, C, traces):
+def day9_print(traces, curr=None):
+    if curr is not None:
+        r, c = curr
+        traces = deepcopy(traces)
+        traces[(r, c)] = RED_SMALL_SQUARE
+    R = max(r for r, _ in traces.keys())
+    C = max(c for _, c in traces.keys())
     for r in range(R):
         line = ""
         for c in range(C):
             line += traces[(r, c)]
         print(line)
+    print("-" * 20)
+    time.sleep(.1)
 
 def day9_search2(r, c, prev_r, prev_c, start_r, start_c, traces, n_visited, missing_n):
     # if (r,c) == (0,5):
@@ -137,10 +145,24 @@ def day9_search2(r, c, prev_r, prev_c, start_r, start_c, traces, n_visited, miss
     #     visited.remove((r, c))
     #     return False
 
+    # poss = day9_possibilities(r, c, traces)
+    # for trace in sorted(poss):
+    #     siblings = day9_pos(r, c, trace)
+    #     if (prev_r, prev_c) in siblings:
+    #         next_r, next_c = siblings.difference({(prev_r, prev_c)}).pop()
+
+    #         changed, valid = day9_apply(r, c, trace, traces)
+    #         if valid and day9_search(next_r, next_c, r, c,
+    #                                  start_r, start_c, traces, visited, all_pos):
+    #             return True
+
+    #         for rr, cc in changed:
+    #             traces[(rr, cc)] = "."
+
     curr_trace = traces[(r, c)]
     rr, cc = prev_r, prev_c
     rrr, ccc = r, c
-    for _, trace in day9_possibilities(r, c, traces):
+    for trace in day9_possibilities(r, c, traces):
         siblings = day9_pos(r, c, trace)
         if (prev_r, prev_c) in siblings:
             traces[(r, c)] = trace
@@ -176,22 +198,6 @@ def day9_search2(r, c, prev_r, prev_c, start_r, start_c, traces, n_visited, miss
     return False
 
 def day9_search(r, c, prev_r, prev_c, start_r, start_c, traces, visited, all_pos):
-    # if (r,c) == (0,5):
-    #     sys.exit()
-
-    # tmp_traces = deepcopy(traces)
-    # for rr,cc in visited:
-    #     tmp_traces[(rr,cc)] = BLUE_CIRCLE
-    # tmp_traces[(r, c)] = RED_SMALL_SQUARE
-    # R = max(r for r, _ in traces.keys())
-    # C = max(c for _, c in traces.keys())
-    # print(r,c)
-    # day9_print(R, C, tmp_traces)
-    # print("-"*20)
-    # # time.sleep(.5)
-    # if ((len(visited) % 100) == 0):
-    #     print(len(visited))
-
     if (r, c) in visited:
         return False
 
@@ -243,8 +249,75 @@ def day9_search(r, c, prev_r, prev_c, start_r, start_c, traces, visited, all_pos
                 return True
             else:
                 traces[(r, c)] = curr_trace
+
     visited.remove((o_r, o_c))
     return False
+
+
+def day9_search3(r, c, prev_r, prev_c, start_r, start_c, traces, all_pos):
+    if (r, c) == (start_r, start_c):
+        return day9_valid(traces, all_pos)
+
+    poss = day9_possibilities(r, c, traces)
+    for trace in poss:
+        siblings = day9_pos(r, c, trace)
+        if (prev_r, prev_c) in siblings:
+            next_r, next_c = siblings.difference({(prev_r, prev_c)}).pop()
+            new_prev_r, new_prev_c = r, c
+            changed, valid = day9_apply(r, c, trace, traces)
+
+            if valid:
+                cycle, seen = (False, {})  # day9_is_cycle(r, c, traces)
+
+                if (not cycle or len(seen) == all_pos):
+
+                    if cycle:
+                        return True
+
+                    l = 1
+                    while traces[(next_r, next_c)] != "." and (next_r, next_c) != (r, c):
+                        siblings = day9_pos(
+                            next_r, next_c, traces[(next_r, next_c)])
+                        assert (new_prev_r, new_prev_c) in siblings
+                        tmp_r, tmp_c = next_r, next_c
+                        next_r, next_c = siblings.difference(
+                            {(new_prev_r, new_prev_c)}).pop()
+                        new_prev_r, new_prev_c = tmp_r, tmp_c
+                        l += 1
+
+                    if (next_r, next_c) == (r, c):
+                        if l == all_pos:
+                            return True
+                    elif day9_search3(next_r, next_c, new_prev_r, new_prev_c, start_r, start_c, traces, all_pos):
+                        return True
+
+            for rr, cc in changed:
+                traces[(rr, cc)] = "."
+
+    return False
+
+def day9_is_cycle(r, c, traces):
+    assert traces[(r, c)] not in ["#", "."]
+    siblings = day9_pos(r, c, traces[(r, c)])
+    prev_r, prev_c = (r, c)
+    curr_r, curr_c = siblings.pop()
+    seen = {(r, c)}
+    while (curr_r, curr_c) != (r, c):
+        assert (curr_r, curr_c) not in seen
+
+        # day9_print(traces, (curr_r, curr_c))
+
+        seen.add((curr_r, curr_c))
+        siblings = day9_pos(curr_r, curr_c, traces[(curr_r, curr_c)])
+        assert (prev_r, prev_c) in siblings, (r, c)
+        if len(siblings) == 2:
+            next_r, next_c = siblings.difference({(prev_r, prev_c)}).pop()
+            prev_r, prev_c = curr_r, curr_c
+            curr_r, curr_c = next_r, next_c
+        else:
+            return False, seen
+    assert (curr_r, curr_c) == (r, c)
+    return True, seen
 
 def day9_valid(traces, all_pos):
     # all_pos = {p for p, trace in traces.items() if trace != "#"}
@@ -267,6 +340,9 @@ def day9_valid(traces, all_pos):
     #        if not success:
     #             visited.remove((r, c))
     #         return success
+
+    is_cycle, seen = day9_is_cycle(0, 0, traces)
+    return is_cycle and len(seen) == all_pos
 
     seen = set()
     q = [(0, 0)]
@@ -296,7 +372,7 @@ def day9_complete(traces, others, r, c):
 
     return len(all_pos.difference(seen)) == 0
 
-def day9_possibilities(r, c, traces):
+def day9_possibilities(r, c, traces, t=False):
     fixed = []
     for (rr, cc) in day9_all(r, c):
         if traces[(rr, cc)] in [".", "#"]:
@@ -321,7 +397,10 @@ def day9_possibilities(r, c, traces):
             tuple(sorted([(r - 1, c), (r, c + 1)])): "L",
             tuple(sorted([(r - 1, c), (r, c - 1)])): "J"
         }
-        return [(0, m[tuple(sorted(fixed))])]
+        return [m[tuple(sorted(fixed))]]
+
+    if t:
+        return [".", ".", "."]
 
     poss = []
     for trace in ["|", "-", "F", "7", "L", "J"]:
@@ -331,15 +410,15 @@ def day9_possibilities(r, c, traces):
         s1 = day9_pos(r1, c1, traces[(r1, c1)])
         s2 = day9_pos(r2, c2, traces[(r2, c2)])
 
-        # (r3, c3), (r4, c4) = day9_all(r, c).difference({(r1, c1), (r2, c2)})
-        # s3 = day9_pos(r3, c3, traces[(r3, c3)])
-        # s4 = day9_pos(r4, c4, traces[(r4, c4)])
-        # if (len(s3) == 2 and (r, c) in s3) or (len(s4) == 2 and (r, c) in s4):
-        #     continue
+        (r3, c3), (r4, c4) = day9_all(r, c).difference({(r1, c1), (r2, c2)})
+        s3 = day9_pos(r3, c3, traces[(r3, c3)])
+        s4 = day9_pos(r4, c4, traces[(r4, c4)])
+        if (len(s3) == 2 and (r, c) in s3) or (len(s4) == 2 and (r, c) in s4):
+            continue
 
         if (r, c) in s1 and \
            (r, c) in s2:  # and len(s1) == 2 and len(s2) == 2:
-            poss.append((len(s1) + len(s2), trace))
+            poss.append(trace)
     return poss
 
 def day9_all(r, c):
@@ -350,30 +429,46 @@ def day9_all(r, c):
         (r, c + 1),
     }
 
+def day9_apply(r, c, trace, traces):
+    assert traces[(r, c)] != "#"
+    if traces[(r, c)] != ".":
+        return {}, True
+
+    traces[(r, c)] = trace
+    changed = {(r, c)}
+    for rr, cc in day9_all(r, c):
+        if traces[(rr, cc)] == "#":
+            continue
+        poss = day9_possibilities(rr, cc, traces, True)
+        if len(poss) == 0:
+            return changed, False
+        if len(poss) == 1:
+            other_changed, valid = day9_apply(rr, cc, poss[0], traces)
+            changed.update(other_changed)
+            if not valid:
+                return changed, False
+    return changed, True
+
 def day9_complete2(missing, traces, all_pos):
     if len(missing) == 0:
         return day9_valid(traces, all_pos)
 
-    if len(missing) % 200 == 0:
+    if len(missing) % 100 == 0:
         print((time.time() * 10) // 1 / 10, len(missing))
 
-    cost, r, c = heappop(missing)
-    # (r, c) = missing.pop(0)
-    assert traces[(r, c)] == "."
+    # cost, r, c = heappop(missing)
+    (r, c) = missing.pop()
+    # while traces[(r, c)] != ".":
+    #     if len(missing) == 0:
+    #         return day9_valid(traces, all_pos)
+    #     (r, c) = missing.pop()
+
+    assert traces[(r, c)] == ".", traces[(r, c)]
 
     # if (r,c) == (0,5):
     #     sys.exit()
 
-    # tmp_traces = deepcopy(traces)
-    # # for rr,cc in visited:
-    # #     tmp_traces[(rr,cc)] = BLUE_CIRCLE
-    # tmp_traces[(r, c)] = RED_SMALL_SQUARE
-    # R = max(r for r, _ in traces.keys())
-    # C = max(c for _, c in traces.keys())
-    # print(r, c)
-    # day9_print(R, C, tmp_traces)
-    # print("-" * 20)
-    # time.sleep(.5)
+    day9_print(traces, (r, c))
 
     # tmp = traces[(r, c)]
     # traces[(r, c)] = "@"
@@ -401,21 +496,58 @@ def day9_complete2(missing, traces, all_pos):
     #         poss.append((len(s1) + len(s2), trace))
 
     poss = day9_possibilities(r, c, traces)
-    for (_, trace) in sorted(poss):
-        traces[(r, c)] = trace
+    for trace in sorted(poss):
 
-        new_missing = []
-        for _, r2, c2 in missing:
-            new_poss = day9_possibilities(r2, c2, traces)
-            heappush(new_missing, (len(new_poss), r2, c2))
-        if day9_complete2(new_missing, traces, all_pos):
+        # new_missing = deepcopy(missing)
+        # new_traces = deepcopy(traces)
+        # new_traces[(r, c)] = trace
+        # day9_converge(new_traces, new_missing)
+
+        changed, valid = day9_apply(r, c, trace, traces)
+        missing.difference_update(changed)
+        # for _, r2, c2 in missing:
+        #     new_poss = day9_possibilities(r2, c2, traces)
+        #     heappush(new_missing, (len(new_poss), r2, c2))
+        if valid and day9_complete2(missing, traces, all_pos):
+            # for (rr, cc), trace2 in new_traces.items():
+            #     traces[(rr, cc)] = trace2
             return True
 
-        traces[(r, c)] = "."
+        for rr, cc in changed:
+            traces[(rr, cc)] = "."
+        missing.update(changed)
 
-    new_cost = day9_possibilities(r, c, traces)
-    heappush(missing, (0, r, c))
-    # missing.append((r, c))
+    # new_cost = day9_possibilities(r, c, traces)
+    # heappush(missing, (0, r, c))
+    # missing.add((r, c))
+    return False
+
+def day9_complete3(missing, traces, all_pos, possibilites):
+    if len(missing) == 0:
+        # day9_print(traces)
+        return day9_valid(traces, all_pos)
+
+    if len(missing) % 100 == 0:
+        print((time.time() * 10) // 1 / 10, len(missing))
+
+    (r, c) = missing.pop()
+    assert traces[(r, c)] == ".", traces[(r, c)]
+
+    poss = day9_possibilities(r, c, traces)
+    for trace in poss:
+
+        changed, valid = day9_apply(r, c, trace, traces)
+        missing.difference_update(changed)
+
+        if valid:
+            cycle, seen = day9_is_cycle(r, c, traces)
+
+            if (not cycle or len(seen) == all_pos) and day9_complete3(missing, traces, all_pos, possibilites):
+                return True
+
+        for rr, cc in changed:
+            traces[(rr, cc)] = "."
+        missing.update(changed)
     return False
 
 def day9_total_cost(traces):
@@ -425,18 +557,28 @@ def day9_total_cost(traces):
             ans += day9_cost(r, c, trace)
     return ans
 
-def day9_propagate(r, c, all_poss):
-    assert len(all_poss[(r, c)]) == 1
-    trace = all_poss[(r, c)][0]
-    assert trace != "."
-    siblings = day9_pos(r, c, trace)
-    all_poss = {(0, trace)}
+def day9_converge(traces, missing):
+    while True:
+        changed = False
+        for (r, c) in list(missing):
+            trace = traces[(r, c)]
+            poss = day9_possibilities(r, c, traces)
+            if len(poss) == 1:
+                trace = poss[0]
+                traces[(r, c)] = trace
+                changed = True
+                missing.remove((r, c))
 
+        if not changed:
+            break
 
 def day9_solve(data, part2):
     R, C, E, traces = day9_parse(data)
 
-    print(R, C)
+    for r in range(-1, R + 1):
+        for c in range(-1, C + 1):
+            if r == -1 or r == R or c == -1 or c == C:
+                traces[(r, c)] = "#"
 
     E = defaultdict(set)
     missing = set()
@@ -448,61 +590,12 @@ def day9_solve(data, part2):
                 if 0 <= rr < R and 0 <= cc < C:
                     E[(r, c)].add((rr, cc))
 
-    while True:
-        # day9_print(R, C, traces)
-        changed = False
-        for (r, c) in list(missing):
-            trace = traces[(r, c)]
-            assert trace == "."
-            possible = []
-            known = []
-            for dr, dc in [(-1, 0), (0, 1), (1, 0), (0, -1)]:
-                rr, cc = r + dr, c + dc
-                if 0 <= rr < R and 0 <= cc < C and traces[(rr, cc)] != "#":
-                    if traces[(rr, cc)] != ".":
-                        if ((r, c) in day9_pos(rr, cc, traces[(rr, cc)])):
-                            possible.append((rr, cc))
-                            known.append((rr, cc))
-                    else:
-                        possible.append((rr, cc))
-            if len(known) == 2:
-                possible = known
-
-            if len(possible) == 2:
-                (r1, c1), (r2, c2) = possible[0], possible[1]
-                new_trace = day9_pos_inv(r, c, r1, c1, r2, c2)
-                traces[(r, c)] = new_trace
-                changed = True
-                missing.remove((r, c))
-
-        # for (r, c), edges in E.items():
-        #     if len(edges) == 2:
-        #         (r1, c1), (r2, c2) = list(E[(r, c)])
-        #         new_trace = day9_pos_inv(r, c, r1, c1, r2, c2)
-
-        # for (r, c) in traces:
-        #     if traces[(r, c)] == "." and len(E[(r, c)]) == 2:
-        #         (r1, c1), (r2, c2) = list(E[(r, c)])
-
-        if not changed:
-            break
-
-    ans = 0
-    for (r, c), trace in traces.items():
-        if trace not in ["#", "."]:
-            ans += day9_cost(r, c, trace)
+    day9_converge(traces, missing)
+    ans = day9_total_cost(traces)
 
     # 2616584648 low
     if not part2:
         return ans
-
-    for r in range(-1, R + 1):
-        for c in range(-1, C + 1):
-            if r == -1 or r == R or c == -1 or c == C:
-                traces[(r, c)] = "#"
-
-    (start_r, start_c) = [(r, c) for (r, c),
-                          trace in traces.items() if trace not in ["#", "."]][0]
 
     assert len(missing) == len(
         [1 for trace in traces.values() if trace == "."])
@@ -528,10 +621,12 @@ def day9_solve(data, part2):
     # return poss
 
     # TRY 1
+    # (start_r, start_c) = [(r, c) for (r, c),
+    #                       trace in traces.items() if trace not in ["#", "."]][0]
     # prev_r, prev_c = day9_pos(
     #     start_r, start_c, traces[(start_r, start_c)]).pop()
-    # day9_search2(start_r, start_c, prev_r, prev_c,
-    #              prev_r, prev_c, traces, set(), all_pos, len(missing))
+    # day9_search(start_r, start_c, prev_r, prev_c,
+    #             prev_r, prev_c, traces, set(), all_pos)
 
     # TRY 2
     # (start_r, start_c) = [(r, c) for (r, c),
@@ -548,16 +643,23 @@ def day9_solve(data, part2):
     #              prev_r, prev_c, traces, 0, len(missing))
 
     # TRY 3
-    print(len(missing))
-    new_missing = []
-    for r, c in missing:
-        poss = day9_possibilities(r, c, traces)
-        heappush(new_missing, (len(missing), r, c))
-    # print(all_pos)
-    all_pos = len(all_pos)
-    x = day9_complete2(new_missing, traces, all_pos)
-    print(x)
-    day9_print(R, C, traces)
+    # all_pos = len(all_pos)
+    # assert day9_complete2(missing, traces, all_pos)
+
+    # TRY 4
+    # map_poss = {}
+    # for (r, c) in missing:
+    #     map_poss[(r, c)] = day9_possibilities(r, c, traces)
+
+    # assert day9_complete3(missing, traces, len(all_pos), map_poss)
+
+    # TRY 5
+    (start_r, start_c) = [(r, c) for (r, c),
+                          trace in traces.items() if trace not in ["#", "."]][0]
+    prev_r, prev_c = day9_pos(
+        start_r, start_c, traces[(start_r, start_c)]).pop()
+    day9_search3(start_r, start_c, prev_r, prev_c,
+                 prev_r, prev_c, traces, len(all_pos))
 
     # F-7#F7
     # L7|FJ|
@@ -565,11 +667,8 @@ def day9_solve(data, part2):
     # L|F7L7
     # FLJL-J
     # L-J#LJ
-    ans = 0
-    for (r, c), trace in traces.items():
-        if trace not in ["#", "."]:
-            ans += day9_cost(r, c, trace)
-    return ans
+    return day9_total_cost(traces)
+
 
 def day9_1(data):
     return day9_solve(data, False)
