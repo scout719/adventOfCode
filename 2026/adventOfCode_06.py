@@ -41,11 +41,6 @@ def day6_distance(lights, all_dist, id1, id2):
         if curr == id2:
             return dist
         for other in lights[curr]:
-            # if (curr, id2) in all_dist:
-            # q.append((dist + all_dist[(other, id2)], id2))
-            # heappush(q, (dist + all_dist[(curr, id2)], id2))
-            # continue
-            # heappush(q, (dist + 1, other))
             q.append((dist + 1, other))
 
 def manhattan_trilaterate(anchors, lights, id1, extra_point=None):
