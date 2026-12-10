@@ -109,8 +109,10 @@ def day9_search2(r, c, prev_r, prev_c, start_r, start_c, traces, n_visited, miss
     # day9_print(R, C, tmp_traces)
     # print("-" * 20)
     # time.sleep(.5)
-    if (missing_n - n_visited) < 20:
-        print(missing_n - n_visited)
+    # if (missing_n - n_visited) / missing_n < 0.25:
+    #     print(missing_n - n_visited)
+    # if n_visited > 600:
+    #     print(n_visited)
 
     o_r, o_c = r, c
     if (r, c) == (start_r, start_c):
@@ -295,6 +297,32 @@ def day9_complete(traces, others, r, c):
     return len(all_pos.difference(seen)) == 0
 
 def day9_possibilities(r, c, traces):
+    fixed = []
+    for (rr, cc) in day9_all(r, c):
+        if traces[(rr, cc)] in [".", "#"]:
+            continue
+        s3 = day9_pos(rr, cc, traces[(rr, cc)])
+        assert len(s3) == 2
+        if (r, c) in s3:
+            fixed.append((rr, cc))
+    if len(fixed) > 2:
+        # Impossible
+        return []
+
+    assert len(fixed) <= 2, (r, c, traces[(r, c)], traces[(
+        r - 1, c)], traces[(r + 1, c)], traces[(r, c - 1)], traces[(r, c + 1)])
+
+    if len(fixed) == 2:
+        m = {
+            tuple(sorted([(r - 1, c), (r + 1, c)])): "|",
+            tuple(sorted([(r, c - 1), (r, c + 1)])): "-",
+            tuple(sorted([(r + 1, c), (r, c + 1)])): "F",
+            tuple(sorted([(r + 1, c), (r, c - 1)])): "7",
+            tuple(sorted([(r - 1, c), (r, c + 1)])): "L",
+            tuple(sorted([(r - 1, c), (r, c - 1)])): "J"
+        }
+        return [(0, m[tuple(sorted(fixed))])]
+
     poss = []
     for trace in ["|", "-", "F", "7", "L", "J"]:
         siblings = day9_pos(r, c, trace)
@@ -303,11 +331,11 @@ def day9_possibilities(r, c, traces):
         s1 = day9_pos(r1, c1, traces[(r1, c1)])
         s2 = day9_pos(r2, c2, traces[(r2, c2)])
 
-        (r3, c3), (r4, c4) = day9_all(r, c).difference({(r1, c1), (r2, c2)})
-        s3 = day9_pos(r3, c3, traces[(r3, c3)])
-        s4 = day9_pos(r4, c4, traces[(r4, c4)])
-        if (len(s3) == 2 and (r, c) in s3) or (len(s4) == 2 and (r, c) in s4):
-            continue
+        # (r3, c3), (r4, c4) = day9_all(r, c).difference({(r1, c1), (r2, c2)})
+        # s3 = day9_pos(r3, c3, traces[(r3, c3)])
+        # s4 = day9_pos(r4, c4, traces[(r4, c4)])
+        # if (len(s3) == 2 and (r, c) in s3) or (len(s4) == 2 and (r, c) in s4):
+        #     continue
 
         if (r, c) in s1 and \
            (r, c) in s2:  # and len(s1) == 2 and len(s2) == 2:
@@ -317,8 +345,8 @@ def day9_possibilities(r, c, traces):
 def day9_all(r, c):
     return {
         (r - 1, c),
-        (r, c - 1),
         (r + 1, c),
+        (r, c - 1),
         (r, c + 1),
     }
 
@@ -326,7 +354,7 @@ def day9_complete2(missing, traces, all_pos):
     if len(missing) == 0:
         return day9_valid(traces, all_pos)
 
-    if len(missing) % 500 == 0:
+    if len(missing) % 200 == 0:
         print((time.time() * 10) // 1 / 10, len(missing))
 
     cost, r, c = heappop(missing)
@@ -355,37 +383,38 @@ def day9_complete2(missing, traces, all_pos):
     # print("-" * 20)
     # traces[(r, c)] = tmp
 
-    poss = []
-    for trace in ["|", "-", "F", "7", "L", "J"]:
-        siblings = day9_pos(r, c, trace)
-        assert len(siblings) == 2
-        (r1, c1), (r2, c2) = siblings.pop(), siblings.pop()
-        s1 = day9_pos(r1, c1, traces[(r1, c1)])
-        s2 = day9_pos(r2, c2, traces[(r2, c2)])
+    # poss = []
+    # for trace in ["|", "-", "F", "7", "L", "J"]:
+    #     siblings = day9_pos(r, c, trace)
+    #     assert len(siblings) == 2
+    #     (r1, c1), (r2, c2) = siblings.pop(), siblings.pop()
+    #     s1 = day9_pos(r1, c1, traces[(r1, c1)])
+    #     s2 = day9_pos(r2, c2, traces[(r2, c2)])
 
-        (r3, c3), (r4, c4) = day9_all(r, c).difference({(r1, c1), (r2, c2)})
-        s3 = day9_pos(r3, c3, traces[(r3, c3)])
-        s4 = day9_pos(r4, c4, traces[(r4, c4)])
-        if (len(s3) == 2 and (r, c) in s3) or (len(s4) == 2 and (r, c) in s4):
-            continue
-        if (r, c) in s1 and \
-           (r, c) in s2:  # and len(s1) == 2 and len(s2) == 2:
-            poss.append((len(s1) + len(s2), trace))
+    #     (r3, c3), (r4, c4) = day9_all(r, c).difference({(r1, c1), (r2, c2)})
+    #     s3 = day9_pos(r3, c3, traces[(r3, c3)])
+    #     s4 = day9_pos(r4, c4, traces[(r4, c4)])
+    #     if (len(s3) == 2 and (r, c) in s3) or (len(s4) == 2 and (r, c) in s4):
+    #         continue
+    #     if (r, c) in s1 and \
+    #        (r, c) in s2:  # and len(s1) == 2 and len(s2) == 2:
+    #         poss.append((len(s1) + len(s2), trace))
 
+    poss = day9_possibilities(r, c, traces)
     for (_, trace) in sorted(poss):
         traces[(r, c)] = trace
 
-        # new_missing = []
-        # for _, r2, c2 in missing:
-        #     new_poss = day9_possibilities(r2, c2, traces)
-        #     heappush(new_missing, (len(new_poss), r2, c2))
-        if day9_complete2(missing, traces, all_pos):
+        new_missing = []
+        for _, r2, c2 in missing:
+            new_poss = day9_possibilities(r2, c2, traces)
+            heappush(new_missing, (len(new_poss), r2, c2))
+        if day9_complete2(new_missing, traces, all_pos):
             return True
 
         traces[(r, c)] = "."
 
     new_cost = day9_possibilities(r, c, traces)
-    heappush(missing, (len(new_cost), r, c))
+    heappush(missing, (0, r, c))
     # missing.append((r, c))
     return False
 
@@ -395,6 +424,14 @@ def day9_total_cost(traces):
         if trace not in ["#", "."]:
             ans += day9_cost(r, c, trace)
     return ans
+
+def day9_propagate(r, c, all_poss):
+    assert len(all_poss[(r, c)]) == 1
+    trace = all_poss[(r, c)][0]
+    assert trace != "."
+    siblings = day9_pos(r, c, trace)
+    all_poss = {(0, trace)}
+
 
 def day9_solve(data, part2):
     R, C, E, traces = day9_parse(data)
@@ -485,34 +522,41 @@ def day9_solve(data, part2):
     #         {(prev_r, prev_c)}).pop()
     #     assert (prev_r, prev_c) in siblings
 
-    prev_r, prev_c = day9_pos(
-        start_r, start_c, traces[(start_r, start_c)]).pop()
+    # poss = {}
+    # for (r, c) in traces.keys():
+    #     poss[(r, c)] = day9_possibilities(r, c, traces)
+    # return poss
 
+    # TRY 1
+    # prev_r, prev_c = day9_pos(
+    #     start_r, start_c, traces[(start_r, start_c)]).pop()
     # day9_search2(start_r, start_c, prev_r, prev_c,
     #              prev_r, prev_c, traces, set(), all_pos, len(missing))
 
-    (start_r, start_c) = [(r, c) for (r, c),
-                          trace in traces.items() if trace not in [".", "#"]][0]
-    prev_r, prev_c = day9_pos(
-        start_r, start_c, traces[(start_r, start_c)]).pop()
-    while traces[(start_r, start_c)] != ".":
-        siblings = day9_pos(start_r, start_c, traces[(start_r, start_c)])
-        rr, cc = start_r, start_c
-        start_r, start_c = siblings.difference({(prev_r, prev_c)}).pop()
-        prev_r, prev_c = rr, cc
+    # TRY 2
+    # (start_r, start_c) = [(r, c) for (r, c),
+    #                       trace in traces.items() if trace not in [".", "#"]][0]
+    # prev_r, prev_c = day9_pos(
+    #     start_r, start_c, traces[(start_r, start_c)]).pop()
+    # while traces[(start_r, start_c)] != ".":
+    #     siblings = day9_pos(start_r, start_c, traces[(start_r, start_c)])
+    #     rr, cc = start_r, start_c
+    #     start_r, start_c = siblings.difference({(prev_r, prev_c)}).pop()
+    #     prev_r, prev_c = rr, cc
 
-    day9_search2(start_r, start_c, prev_r, prev_c,
-                 prev_r, prev_c, traces, 0, len(missing))
+    # day9_search2(start_r, start_c, prev_r, prev_c,
+    #              prev_r, prev_c, traces, 0, len(missing))
 
+    # TRY 3
     print(len(missing))
-    # new_missing = []
-    # for r, c in missing:
-    #     poss = day9_possibilities(r, c, traces)
-    #     heappush(new_missing, (len(poss), r, c))
-    # # print(all_pos)
-    # all_pos = len(all_pos)
-    # x = day9_complete2(new_missing, traces, all_pos)
-    # print(x)
+    new_missing = []
+    for r, c in missing:
+        poss = day9_possibilities(r, c, traces)
+        heappush(new_missing, (len(missing), r, c))
+    # print(all_pos)
+    all_pos = len(all_pos)
+    x = day9_complete2(new_missing, traces, all_pos)
+    print(x)
     day9_print(R, C, traces)
 
     # F-7#F7
