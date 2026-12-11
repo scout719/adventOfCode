@@ -28,7 +28,7 @@ class SignalCatchingError(Exception):
 
 
 HEAVY_EXERCISE = "nil (too computationally heavy)"
-EXERCISE_TIMEOUT = 300  # secs
+EXERCISE_TIMEOUT = 5 * 12 * 300  # 5 x 12 x 5m = 5h
 
 def clear():
     # for windows
